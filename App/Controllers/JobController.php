@@ -27,6 +27,10 @@ final class JobController
     public function index(Request $request): void
     {
         $discover = $request->path() === '/discover';
+        if ($discover && \App\Services\Discovery\CatalogueDiscovery::enabled()) {
+            (new CatalogueController())->index($request);
+            return;
+        }
         $preferences = (new SettingsRepository())->get(Auth::id(), 'discovery');
         View::render('pages/jobs', [
             'title' => $discover ? 'Discover jobs' : 'My jobs',

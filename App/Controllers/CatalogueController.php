@@ -15,9 +15,10 @@ final class CatalogueController
 {
     public function index(Request $request): void
     {
+        $discover = $request->path() === '/discover';
         View::render('pages/catalogue', [
-            'title' => 'Job catalogue',
-            'active' => 'catalogue',
+            'title' => $discover ? 'Discover jobs' : 'Job catalogue',
+            'active' => $discover ? 'discover' : 'catalogue',
             'jobs' => (new CatalogueRepository())->list(
                 Validator::text($_GET['q'] ?? '', 'search', 150),
                 false,

@@ -312,6 +312,39 @@ try {
             (new CatalogueDiscovery())->run($other) === 0,
         'discovery reaches matches beyond six hundred listings and skips already saved jobs',
     );
+    $newUser = $users->create(
+        'New catalogue user',
+        'collector-new-' . $tag . '@example.test',
+        'test-password-123456',
+    );
+    $userIds[] = $newUser;
+    $settings->save($newUser, 'discovery', ['keywords' => $needle, 'locations' => 'Kenya']);
+    verify(
+        (new App\Repositories\SourceRepository())->enabled($newUser, 1) === [],
+        'new shared-catalogue users need no personal source configuration',
+    );
+    putenv('COLLECTOR_ENABLED=true');
+    (new App\Services\OnboardingService())->finish($newUser);
+    $initialJobs = (new JobRepository())->list($newUser, []);
+    verify(
+        count($initialJobs) === 1 &&
+            $initialJobs[0]['title'] === $needle &&
+            !empty($users->byId($newUser)['onboarded_at']),
+        'finishing onboarding saves matching catalogue jobs immediately without a worker',
+    );
+    verify(
+        (new App\Repositories\QueueRepository())->recent($newUser) === [],
+        'the initial shared-catalogue search does not leave a queued task',
+    );
+    (new App\Repositories\QueueRepository())->enqueue($newUser, 'process_document', [
+        'document_id' => 123,
+    ]);
+    $summary = (new App\Repositories\QueueRepository())->summary();
+    verify(
+        count($summary) > 0 && array_keys($summary[0]) === ['type', 'status', 'total', 'oldest_at'],
+        'worker diagnostics expose operational totals without identities or task payloads',
+    );
+    putenv('COLLECTOR_ENABLED=false');
     verify(
         !in_array(
             $owner,

@@ -23,6 +23,14 @@ final class CollectorController
             'ok' => true,
             'catalogue_enabled' => \App\Services\Discovery\CatalogueDiscovery::enabled(),
             'catalogue' => (new \App\Repositories\CatalogueRepository())->counts(),
+            'background_worker' => [
+                'available' => \App\Services\Worker::available(),
+                'last_seen_at' => ($seen = \App\Services\Worker::lastSeen())
+                    ? date('Y-m-d H:i:s', $seen)
+                    : null,
+                'queue' => (new \App\Repositories\QueueRepository())->summary(),
+                'cron_command' => PHP_BINDIR . '/php ' . BASE_PATH . '/scripts/cron.php',
+            ],
             'sources' => array_map(
                 static fn(array $source): array => array_intersect_key(
                     $source,

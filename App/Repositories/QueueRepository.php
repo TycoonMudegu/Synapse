@@ -8,6 +8,16 @@ use App\Core\Database;
 
 final class QueueRepository extends Repository
 {
+    /** Operational totals only; no user identities or task payloads. */
+    public function summary(): array
+    {
+        return $this->rows(
+            "SELECT type, status, COUNT(*) AS total, MIN(created_at) AS oldest_at
+             FROM background_tasks WHERE status IN ('pending', 'running', 'failed')
+             GROUP BY type, status ORDER BY type, status",
+        );
+    }
+
     public function enqueue(
         int $userId,
         string $type,

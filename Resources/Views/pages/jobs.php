@@ -67,9 +67,9 @@
             empty_state(
                 'briefcase-business',
                 'Room for your next possibility',
-                'No opportunities match this view yet. Add a job from a link, a poster, advertisement text or your own notes.',
-                '/jobs/add',
-                'Add an opportunity',
+                'No saved opportunities match this view. Browse Discover jobs and save the vacancies you want to pursue.',
+                '/discover',
+                'Discover jobs',
             );
         else:
              ?>

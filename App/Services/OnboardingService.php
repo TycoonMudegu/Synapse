@@ -252,6 +252,10 @@ final class OnboardingService
     public function finish(int $userId): void
     {
         (new AccountRepository())->complete($userId);
+        if (\App\Services\Discovery\CatalogueDiscovery::enabled()) {
+            (new \App\Services\Discovery\CatalogueDiscovery())->run($userId);
+            return;
+        }
         // The worker refreshes selected public feeds without needing a paid plan.
         if ((new SourceRepository())->enabled($userId, 1)) {
             (new QueueRepository())->enqueue($userId, 'discovery');

@@ -148,13 +148,17 @@ document.addEventListener('alpine:init', () => {
                     gmail_sync: 'Checking your application correspondence…',
                     process_document: 'Reading your document and preparing its text…',
                 };
-                this.taskText = task.status === 'running'
+                const processingOffline = task.status === 'pending' && task.worker_available === false;
+                this.taskSpinning = !processingOffline;
+                this.taskText = processingOffline
+                    ? 'Background processing is unavailable. Your task is saved. Please try again later.'
+                    : task.status === 'running'
                     ? (descriptions[task.type] || 'Working on your task…')
                     : (task.last_error ? `Waiting to retry: ${task.last_error}` : 'Queued. Your task will begin when a worker is available.');
                 if (count < 100) window.setTimeout(() => this.pollTask(id, generation, count + 1), 3000);
                 else {
                     this.taskSpinning = false;
-                    this.taskText = 'This task is still queued or running. You can return later to check progress.';
+                    if (!processingOffline) this.taskText = 'This task is still queued or running. You can return later to check progress.';
                 }
             } catch (error) {
                 if (generation !== this.taskGeneration) return;

@@ -39,6 +39,7 @@ final class AutomationController
     public function task(Request $request, int $id): void
     {
         $task = (new QueueRepository())->get(Auth::id(), $id);
+        $task['worker_available'] = \App\Services\Worker::available();
         Response::json(['ok' => true, 'data' => $task]);
     }
 }

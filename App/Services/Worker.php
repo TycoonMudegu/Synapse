@@ -18,6 +18,17 @@ use App\Services\Mail\ManualJobAlertService;
 
 final class Worker
 {
+    public static function lastSeen(): ?int
+    {
+        $heartbeat = BASE_PATH . '/storage/application-worker-heartbeat';
+        return is_file($heartbeat) ? (int) @file_get_contents($heartbeat) : null;
+    }
+
+    public static function available(): bool
+    {
+        return (self::lastSeen() ?? 0) >= time() - 300;
+    }
+
     public function __construct(private readonly array $taskTypes = []) {}
 
     public function tick(): bool
