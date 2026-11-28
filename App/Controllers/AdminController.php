@@ -11,6 +11,8 @@ use App\Http\Request;
 use App\Http\Response;
 use App\Repositories\CatalogueRepository;
 use App\Repositories\CollectorRepository;
+use App\Repositories\PromoCodeRepository;
+use App\Services\Billing\PromoCodeService;
 use App\Services\Discovery\CloudRunCollector;
 use App\Services\Discovery\CollectorSourceService;
 use App\Services\JobService;
@@ -25,7 +27,7 @@ final class AdminController
         $collector = new CollectorRepository();
         $tab =
             is_string($_GET['tab'] ?? null) &&
-            in_array($_GET['tab'], ['jobs', 'sources', 'runs'], true)
+            in_array($_GET['tab'], ['jobs', 'sources', 'runs', 'promos'], true)
                 ? $_GET['tab']
                 : 'jobs';
         $query = Validator::text($_GET['q'] ?? '', 'search', 150);
@@ -46,6 +48,11 @@ final class AdminController
                 'sources' => $collector->sources(),
                 'runs' => $collector->runs(),
                 'editingSource' => $editSource,
+                'promos' => $tab === 'promos' ? (new PromoCodeRepository())->forAdmin() : [],
+                'editingPromo' =>
+                    $tab === 'promos' && isset($_GET['promo'])
+                        ? (new PromoCodeRepository())->get((int) $_GET['promo'])
+                        : null,
                 'collectorConfigured' => (new CloudRunCollector())->configured(),
             ],
             'admin',
@@ -140,6 +147,29 @@ final class AdminController
             'ok' => true,
             'message' => 'Collection requested. Progress appears in Collection runs.',
             'redirect' => '/admin?tab=runs',
+        ]);
+    }
+
+    public function savePromo(Request $request, ?int $id = null): void
+    {
+        Admin::require();
+        $id = (new PromoCodeService())->save($id, $request->all());
+        Response::json([
+            'ok' => true,
+            'message' => 'Promo code saved.',
+            'redirect' => '/admin?tab=promos&promo=' . $id,
+        ]);
+    }
+
+    public function enablePromo(Request $request, int $id): void
+    {
+        Admin::require();
+        $enabled = Validator::choice($request->string('enabled'), 'availability', ['0', '1']);
+        (new PromoCodeRepository())->setEnabled($id, $enabled === '1');
+        Response::json([
+            'ok' => true,
+            'message' => 'Promo code availability updated.',
+            'reload' => true,
         ]);
     }
 }

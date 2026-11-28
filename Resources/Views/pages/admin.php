@@ -1,16 +1,20 @@
 <div class="page-heading">
-    <div><div class="eyebrow mb-2">SYNAPSE OPERATIONS</div><h1>Administration</h1><p>Manage the catalogue and keep collection running.</p></div>
+    <div><div class="eyebrow mb-2">SYNAPSE OPERATIONS</div><h1><?= $tab === 'promos' ? 'Promo codes' : 'Administration'; ?></h1><p><?= $tab === 'promos' ? 'Create and manage invitations to lifetime Synapse Plus.' : 'Manage the catalogue and keep collection running.'; ?></p></div>
+    <?php if ($tab !== 'promos'): ?>
     <div class="heading-actions">
         <button class="btn" x-data="actionButton" x-on:click.prevent="run" data-action="<?= e(app_url('/api/admin/collect')); ?>" data-loading="Requesting collection…" <?= !$collectorConfigured ? 'disabled' : ''; ?>><?= icon('refresh-cw'); ?>Collect now</button>
         <a class="btn btn-primary" href="<?= e(app_url('/admin/jobs/add')); ?>"><?= icon('plus'); ?>Add catalogue job</a>
     </div>
+    <?php endif; ?>
 </div>
+<?php if ($tab !== 'promos'): ?>
 <div class="notice mb-5"><div><strong><?= e($counts['published']); ?> published · <?= e($counts['total']); ?> total vacancies</strong><p>Daily collection time: 7:00 AM East Africa Time, once scheduling is enabled. Manual runs use the same collector and limits.</p></div></div>
 <?php if (!$collectorConfigured): ?>
 <div class="notice mb-5"><div><strong>Collector setup pending</strong><p>You can manage jobs and sources now. Collection becomes available when the Cloud Run job and private server credentials are configured.</p></div></div>
 <?php endif; ?>
+<?php endif; ?>
 <nav class="import-tabs" aria-label="Administration sections">
-    <?php foreach (['jobs' => 'Jobs', 'sources' => 'Sources', 'runs' => 'Collection runs'] as $key => $name): ?>
+    <?php foreach (['jobs' => 'Jobs', 'sources' => 'Sources', 'runs' => 'Collection runs', 'promos' => 'Promo codes'] as $key => $name): ?>
     <a class="import-tab <?= $tab === $key ? 'selected' : ''; ?>" href="<?= e(app_url('/admin?tab=' . $key)); ?>" <?= $tab === $key ? 'aria-current="page"' : ''; ?>><?= e($name); ?></a>
     <?php endforeach; ?>
 </nav>
@@ -74,6 +78,8 @@ $builtin = isset(\App\Services\Discovery\SourceCatalog::SOURCES[$source['source_
         <div><button type="submit" class="btn btn-primary">Save source</button> <a class="text-link" href="<?= e(app_url('/admin?tab=sources')); ?>">Add another source</a></div>
     </form>
 </section>
+<?php elseif ($tab === 'promos'): ?>
+<?php require BASE_PATH . '/Resources/Views/pages/admin-promos.php'; ?>
 <?php else: ?>
 <section class="panel"><div class="panel-header"><h2>Recent collection runs</h2><a class="text-link" href="<?= e(app_url('/admin?tab=runs')); ?>">Refresh</a></div>
 <div class="table-wrap"><table><thead><tr><th>Run</th><th>State</th><th>Results</th><th>Details</th></tr></thead><tbody>

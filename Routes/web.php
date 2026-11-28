@@ -27,6 +27,9 @@ $router->add('POST', '/api/admin/jobs/{id}/publish', [AdminController::class, 'p
 $router->add('POST', '/api/admin/sources', [AdminController::class, 'saveSource']);
 $router->add('POST', '/api/admin/sources/{id}', [AdminController::class, 'saveSource']);
 $router->add('POST', '/api/admin/collect', [AdminController::class, 'collect']);
+$router->add('POST', '/api/admin/promos', [AdminController::class, 'savePromo']);
+$router->add('POST', '/api/admin/promos/{id}', [AdminController::class, 'savePromo']);
+$router->add('POST', '/api/admin/promos/{id}/enabled', [AdminController::class, 'enablePromo']);
 $router->add('GET', '/catalogue', [CatalogueController::class, 'index']);
 $router->add('GET', '/catalogue/{id}', [CatalogueController::class, 'show']);
 $router->add('POST', '/api/catalogue/{id}/save', [CatalogueController::class, 'save']);

@@ -3,6 +3,7 @@ $navigation = [
     ['jobs', '/admin', 'library', 'Jobs'],
     ['sources', '/admin?tab=sources', 'radio', 'Sources'],
     ['runs', '/admin?tab=runs', 'refresh-cw', 'Collection runs'],
+    ['promos', '/admin?tab=promos', 'gift', 'Promo codes'],
 ];
 ?>
 <!doctype html>
