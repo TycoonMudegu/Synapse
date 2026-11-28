@@ -1,6 +1,10 @@
 Options -Indexes -MultiViews
 DirectoryIndex index.php
 
+# Browsers require these MIME types for the PDF.js reader modules and WebAssembly.
+AddType text/javascript .mjs
+AddType application/wasm .wasm
+
 <FilesMatch "^\.env(?:\..*)?$">
     Require all denied
 </FilesMatch>

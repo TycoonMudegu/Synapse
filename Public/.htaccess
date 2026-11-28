@@ -1,5 +1,9 @@
 Options -Indexes
 DirectoryIndex index.php
+# Browsers require these MIME types for the PDF.js reader modules and WebAssembly.
+AddType text/javascript .mjs
+AddType application/wasm .wasm
+
 RewriteEngine On
 
 # Internal asset rewrites are allowed; direct access uses the project entry point.
