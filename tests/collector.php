@@ -82,6 +82,36 @@ try {
         ],
         'manual execution receives only its reserved run identity',
     );
+    putenv('COLLECTOR_CALLBACK_URL=https://1.1.1.1/Synapse/');
+    (new CloudRunCollector($cloud, static fn(): string => 'fixture-access-token'))->dispatch(43);
+    verify(
+        $cloud->calls[1][2]['overrides']['containerOverrides'][0]['env'] === [
+            ['name' => 'COLLECTOR_RUN_ID', 'value' => '43'],
+            ['name' => 'SYNAPSE_URL', 'value' => 'https://1.1.1.1/Synapse'],
+        ],
+        'a local manual run overrides only its callback and identity without exposing the token',
+    );
+    foreach (
+        [
+            'http://localhost/Synapse',
+            'https://127.0.0.1/Synapse',
+            'https://1.1.1.1/Synapse?token=fixture',
+            'https://1.1.1.1/Synapse#fragment',
+            'https://user:password@1.1.1.1/Synapse',
+        ]
+        as $callback
+    ) {
+        putenv('COLLECTOR_CALLBACK_URL=' . $callback);
+        refuses(
+            fn() => (new CloudRunCollector(
+                $cloud,
+                static fn(): string => 'fixture-access-token',
+            ))->dispatch(44),
+            422,
+        );
+    }
+    verify(count($cloud->calls) === 2, 'invalid callbacks are rejected before any cloud execution');
+    putenv('COLLECTOR_CALLBACK_URL=');
     putenv('COLLECTOR_PROJECT=');
     $users = new UserRepository();
     $owner = $users->create(
@@ -139,7 +169,7 @@ try {
         'title' => 'PHP Developer ' . $tag,
         'employer' => 'Collector fixture ' . $tag,
         'description' => 'Fixture vacancy, not a real job.',
-        'location' => 'Nairobi, Kenya',
+        'location' => 'Nairobi, Kenya, ' . str_repeat('Kisumu, Mombasa, ', 24) . 'Kiambu',
         'original_url' => 'https://example.com/jobs/' . $tag,
     ];
     $result = $collector->batch($run, $claim['run_token'], $sourceId, 'chunk-0', [$job]);
@@ -148,6 +178,14 @@ try {
         'the collector imports one shared vacancy',
     );
     $entry = (new CatalogueRepository())->list($tag, true)[0];
+    verify(
+        $entry['job']['location'] === $job['location'],
+        'multi-county vacancies import with their complete location list',
+    );
+    refuses(
+        fn() => (new JobService())->normalise([...$job, 'location' => str_repeat('x', 2001)]),
+        422,
+    );
     $jobId = (int) $entry['id'];
     $jobIds[] = $jobId;
     $replay = $collector->batch($run, $claim['run_token'], $sourceId, 'chunk-0', [$job]);
@@ -191,6 +229,10 @@ try {
     verify(
         $savedA['id'] !== $savedB['id'] && $catalogue->saveForUser($jobId, $owner)['duplicate'],
         'users receive separate, deduplicated saved copies',
+    );
+    verify(
+        (new JobRepository())->get($owner, $savedA['id'])['location'] === $job['location'],
+        'saving a multi-county vacancy preserves every advertised location',
     );
     verify(
         (new JobRepository())->get($owner, $savedA['id'])['verified_at'] === null,
@@ -300,6 +342,35 @@ try {
         $collector->claim(null, 'fixture-duplicate-' . $tag)['skip'],
         'duplicate daily scheduled executions exit without collecting again',
     );
+    foreach (
+        [
+            'The page returned HTTP 403.',
+            'The page returned HTTP 429.',
+            'This website disallows automated access to that page.',
+            'Fuzu requires a browser security check.',
+        ]
+        as $index => $reason
+    ) {
+        age_run($runIds[array_key_last($runIds)]);
+        $db->prepare('UPDATE collector_sources SET enabled = 1 WHERE id = ?')->execute([$sourceId]);
+        $blockedRun = $collector->request($owner, $sourceId);
+        $runIds[] = $blockedRun;
+        $blockedClaim = $collector->claim($blockedRun, 'fixture-blocked-' . $tag . '-' . $index);
+        $collector->finish($blockedRun, $blockedClaim['run_token'], [
+            ['source_id' => $sourceId, 'status' => 'failed', 'error' => $reason],
+        ]);
+        $blockedSource = $collector->source($sourceId);
+        verify(
+            !$blockedSource['enabled'] &&
+                $blockedSource['health'] === 'error' &&
+                str_contains($blockedSource['last_error'], 'Collection paused.'),
+            'access denial or a rate limit pauses the source before later scheduled runs',
+        );
+        verify(
+            !in_array($sourceId, array_column($collector->sources(true), 'id')),
+            'paused sources are excluded from the next collector source snapshot',
+        );
+    }
     echo $passed . " collector checks passed.\n";
 } finally {
     foreach ($runIds as $id) {
@@ -313,7 +384,7 @@ try {
     }
     if (isset($sourceId)) {
         $db->prepare(
-            'UPDATE collector_sources SET max_jobs = 20, health = ?, last_error = NULL WHERE id = ?',
+            'UPDATE collector_sources SET max_jobs = 20, health = ?, last_error = NULL, enabled = 1 WHERE id = ?',
         )->execute(['untested', $sourceId]);
     }
 }

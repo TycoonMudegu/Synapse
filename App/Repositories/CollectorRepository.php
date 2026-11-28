@@ -334,9 +334,26 @@ final class CollectorRepository extends Repository
                         0,
                         1000,
                     );
+                $restricted =
+                    !$ok &&
+                    preg_match(
+                        '/\bHTTP (?:401|403|429)\b|disallows automated access|robots permissions could not be verified|captcha|browser security check|security challenge/i',
+                        $error,
+                    );
+                if ($restricted) {
+                    $error =
+                        mb_substr($error, 0, 900) .
+                        ' Collection paused. Review source access before enabling it again.';
+                }
                 $this->query(
-                    'UPDATE collector_sources SET health = ?, last_checked_at = NOW(), last_success_at = CASE WHEN ? = 1 THEN NOW() ELSE last_success_at END, last_error = ? WHERE id = ?',
-                    [$ok ? 'connected' : 'error', (int) $ok, $error, $source['id']],
+                    'UPDATE collector_sources SET health = ?, last_checked_at = NOW(), last_success_at = CASE WHEN ? = 1 THEN NOW() ELSE last_success_at END, last_error = ?, enabled = CASE WHEN ? = 1 THEN 0 ELSE enabled END WHERE id = ?',
+                    [
+                        $ok ? 'connected' : 'error',
+                        (int) $ok,
+                        $error,
+                        (int) $restricted,
+                        $source['id'],
+                    ],
                 );
                 if (!$ok) {
                     $errors[] = $source['name'] . ': ' . $error;

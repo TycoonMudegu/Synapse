@@ -9,6 +9,7 @@ use App\Core\HttpException;
 use App\Http\HttpClient;
 use App\Repositories\ActivityRepository;
 use App\Repositories\IntegrationRepository;
+use App\Repositories\ProfileRepository;
 use App\Repositories\SettingsRepository;
 use App\Services\Documents\DocumentService;
 use App\Services\Security\Crypto;
@@ -221,6 +222,7 @@ final class GmailService
             $body . ($signature !== '' ? "\n\n" . $signature : ''),
             $documents,
             $messageKey,
+            $documents !== [] ? (new ProfileRepository())->get($userId)['full_name'] ?? '' : '',
         );
         $response = $this->http->json(
             'POST',
@@ -243,6 +245,7 @@ final class GmailService
         string $body,
         array $documents,
         ?string $key,
+        string $applicantName = '',
     ): string {
         foreach ([$from, $to, $subject] as $header) {
             if (preg_match('/[\r\n\x00]/', $header)) {
@@ -271,16 +274,29 @@ final class GmailService
             chunk_split(base64_encode($body)),
         ];
         foreach ($documents as $document) {
+            $extension = pathinfo($document['storage_path'], PATHINFO_EXTENSION);
+            $label = match ($document['kind'] ?? '') {
+                'master_cv', 'tailored_cv' => 'CV',
+                'cover_letter' => 'Cover Letter',
+                default => '',
+            };
             $filename =
-                'attachment-' .
-                $document['id'] .
-                '.' .
-                pathinfo($document['storage_path'], PATHINFO_EXTENSION);
+                trim($applicantName) !== '' && $label !== ''
+                    ? trim($applicantName) . ' ' . $label . '.' . $extension
+                    : $document['name'] ?? 'Document.' . $extension;
+            $filename = trim(
+                (string) preg_replace(
+                    '/[\x00-\x1F\x7F]/u',
+                    ' ',
+                    basename(str_replace('\\', '/', $filename)),
+                ),
+            );
+            $filename = $filename !== '' ? $filename : 'Document.' . $extension;
             $parts = [
                 ...$parts,
                 '--' . $boundary,
                 'Content-Type: ' . $document['mime_type'],
-                'Content-Disposition: attachment; filename="' . $filename . '"',
+                'Content-Disposition: attachment; ' . $this->filenameParameter($filename),
                 'Content-Transfer-Encoding: base64',
                 '',
                 chunk_split(
@@ -290,6 +306,28 @@ final class GmailService
         }
         $parts[] = '--' . $boundary . '--';
         return implode("\r\n", $parts);
+    }
+
+    private function filenameParameter(string $filename): string
+    {
+        if (!preg_match('/[^\x20-\x7E]/', $filename)) {
+            return 'filename="' . addcslashes($filename, '\\"') . '"';
+        }
+        // RFC 2231 preserves Unicode names and folds long parameters without splitting characters.
+        $chunks = mb_str_split($filename, 18, 'UTF-8');
+        if (count($chunks) === 1) {
+            return "filename*=UTF-8''" . rawurlencode($filename);
+        }
+        $parameters = [];
+        foreach ($chunks as $index => $chunk) {
+            $parameters[] =
+                'filename*' .
+                $index .
+                '*=' .
+                ($index === 0 ? "UTF-8''" : '') .
+                rawurlencode($chunk);
+        }
+        return implode(";\r\n ", $parameters);
     }
 
     public function sync(int $userId, ?int $sourceId = null): int

@@ -7,6 +7,7 @@ namespace App\Services\Discovery;
 use App\Core\Env;
 use App\Core\HttpException;
 use App\Http\HttpClient;
+use App\Services\Security\UrlGuard;
 use Google\Auth\ApplicationDefaultCredentials;
 
 final class CloudRunCollector
@@ -40,6 +41,19 @@ final class CloudRunCollector
                 throw new HttpException('Invalid collector deployment configuration.');
             }
         }
+        $environment = [['name' => 'COLLECTOR_RUN_ID', 'value' => (string) $runId]];
+        $callback = rtrim(Env::get('COLLECTOR_CALLBACK_URL'), '/');
+        if ($callback !== '') {
+            $resolved = UrlGuard::validate($callback);
+            if (isset($resolved['parts']['query']) || isset($resolved['parts']['fragment'])) {
+                throw new HttpException(
+                    'The collector callback URL cannot contain a query or fragment.',
+                );
+            }
+            // Each manual execution returns to this installation. The job's configured
+            // callback and daily schedule remain unchanged; its token stays in Secret Manager.
+            $environment[] = ['name' => 'SYNAPSE_URL', 'value' => $callback];
+        }
         try {
             if ($this->accessToken !== null) {
                 $token = ($this->accessToken)();
@@ -66,9 +80,7 @@ final class CloudRunCollector
                     ':run',
                 [
                     'overrides' => [
-                        'containerOverrides' => [
-                            ['env' => [['name' => 'COLLECTOR_RUN_ID', 'value' => (string) $runId]]],
-                        ],
+                        'containerOverrides' => [['env' => $environment]],
                     ],
                 ],
                 ['Authorization: Bearer ' . $token],

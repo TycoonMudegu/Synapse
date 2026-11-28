@@ -25,7 +25,7 @@ final class JobService
                 'requirements' => 20000,
                 'responsibilities' => 20000,
                 'qualifications' => 10000,
-                'location' => 200,
+                'location' => 2000,
                 'industry' => 250,
                 'instructions' => 20000,
                 'email_subject' => 250,

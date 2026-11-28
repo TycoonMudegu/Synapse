@@ -387,18 +387,20 @@ source_check(
 source_check(
     'blocked public responses stop collection and report the actual HTTP status',
     function () use ($publicHttp): void {
-        $publicHttp->pageStatus = 403;
-        $publicHttp->requests = [];
-        try {
-            (new PublicJobsAdapter('fuzu', new PublicContent($publicHttp), 0))->collect(
-                SourceCatalog::get('fuzu'),
-                20,
-            );
-            throw new RuntimeException('Expected a blocked source.');
-        } catch (HttpException $exception) {
-            source_same(true, str_contains($exception->getMessage(), 'HTTP 403'));
+        foreach ([403, 429] as $status) {
+            $publicHttp->pageStatus = $status;
+            $publicHttp->requests = [];
+            try {
+                (new PublicJobsAdapter('fuzu', new PublicContent($publicHttp), 0))->collect(
+                    SourceCatalog::get('fuzu'),
+                    20,
+                );
+                throw new RuntimeException('Expected a blocked source.');
+            } catch (HttpException $exception) {
+                source_same(true, str_contains($exception->getMessage(), 'HTTP ' . $status));
+            }
+            source_same(2, count($publicHttp->requests));
         }
-        source_same(2, count($publicHttp->requests));
         $publicHttp->pageStatus = 200;
     },
 );
